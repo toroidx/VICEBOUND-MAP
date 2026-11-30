@@ -1,0 +1,5 @@
+{
+  "name": "VICEBOUND-MAP",
+  "description": "Standalone modular interactive map engine and mobile-first viewport foundation for VICEBOUND.",
+  "requestFramePermissions": []
+}
