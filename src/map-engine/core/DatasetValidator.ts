@@ -1,3 +1,4 @@
+import { getDescriptorTileRange } from './TileSource';
 import type { TileSetDescriptor } from './types';
 
 export interface DatasetValidationError {
@@ -81,6 +82,7 @@ export function validateDatasetDescriptor(
 
   // World bounds
   const bounds = desc.worldBounds as Record<string, unknown> | undefined;
+  let validWorldBounds: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
   if (!bounds || typeof bounds !== 'object') {
     errors.push({
       field: 'worldBounds',
@@ -108,6 +110,83 @@ export function validateDatasetDescriptor(
         errors.push({
           field: 'worldBounds.maxY',
           message: `World bounds maxY (${maxY}) must be greater than minY (${minY}).`,
+        });
+      }
+      if (maxX > minX && maxY > minY) {
+        validWorldBounds = { minX, minY, maxX, maxY };
+      }
+    }
+  }
+
+  // Populated bounds (optional)
+  if (desc.populatedBounds !== undefined) {
+    const pop = desc.populatedBounds as Record<string, unknown>;
+    if (!pop || typeof pop !== 'object') {
+      errors.push({
+        field: 'populatedBounds',
+        message: 'Populated bounds must be an object with minX, minY, maxX, and maxY.',
+      });
+    } else {
+      const pMinX = Number(pop.minX);
+      const pMinY = Number(pop.minY);
+      const pMaxX = Number(pop.maxX);
+      const pMaxY = Number(pop.maxY);
+
+      if (!Number.isFinite(pMinX) || !Number.isFinite(pMinY) || !Number.isFinite(pMaxX) || !Number.isFinite(pMaxY)) {
+        errors.push({
+          field: 'populatedBounds',
+          message: 'Populated bounds coordinates must be finite numbers.',
+        });
+      } else {
+        if (pMaxX <= pMinX) {
+          errors.push({
+            field: 'populatedBounds.maxX',
+            message: `Populated bounds maxX (${pMaxX}) must be greater than minX (${pMinX}).`,
+          });
+        }
+        if (pMaxY <= pMinY) {
+          errors.push({
+            field: 'populatedBounds.maxY',
+            message: `Populated bounds maxY (${pMaxY}) must be greater than minY (${pMinY}).`,
+          });
+        }
+        if (
+          validWorldBounds &&
+          (pMinX < validWorldBounds.minX ||
+            pMaxX > validWorldBounds.maxX ||
+            pMinY < validWorldBounds.minY ||
+            pMaxY > validWorldBounds.maxY)
+        ) {
+          errors.push({
+            field: 'populatedBounds',
+            message: 'Populated bounds must lie within overall worldBounds.',
+          });
+        }
+      }
+    }
+  }
+
+  // Tile index offset (optional)
+  if (desc.tileIndexOffset !== undefined) {
+    const offset = desc.tileIndexOffset as Record<string, unknown>;
+    if (!offset || typeof offset !== 'object') {
+      errors.push({
+        field: 'tileIndexOffset',
+        message: 'Tile index offset must be an object with integer x and y values.',
+      });
+    } else {
+      const ox = Number(offset.x);
+      const oy = Number(offset.y);
+      if (!Number.isInteger(ox)) {
+        errors.push({
+          field: 'tileIndexOffset.x',
+          message: 'Tile index offset X must be an integer.',
+        });
+      }
+      if (!Number.isInteger(oy)) {
+        errors.push({
+          field: 'tileIndexOffset.y',
+          message: 'Tile index offset Y must be an integer.',
         });
       }
     }
@@ -186,25 +265,29 @@ export function validateDatasetDescriptor(
  */
 export function previewTileUrlPath(
   descriptor: TileSetDescriptor,
-  coord = { z: 2, x: 1, y: 1 },
-): { url: string; validation: DatasetValidationResult } {
+  coord?: { z: number; x: number; y: number },
+): { url: string; coord: { z: number; x: number; y: number }; validation: DatasetValidationResult } {
   const validation = validateDatasetDescriptor(descriptor);
+  const offset = descriptor.tileIndexOffset ?? { x: 0, y: 0 };
+  const sampleCoord = coord ?? {
+    z: descriptor.maxZoom,
+    x: offset.x,
+    y: offset.y,
+  };
+
   const baseUrl = (descriptor.baseUrl ?? '').replace(/\/+$/, '');
   const dirPattern = (descriptor.directoryPattern ?? '{z}/{x}').replace(/^\/+|\/+$/g, '');
   const filePattern = (descriptor.filenamePattern ?? '{y}.{ext}').replace(/^\/+/, '');
   const format = (descriptor.imageFormat ?? 'png').replace(/^\./, '');
 
-  const levelScale = Math.pow(2, descriptor.maxZoom - coord.z);
-  const worldW = Math.max(0, descriptor.worldBounds.maxX - descriptor.worldBounds.minX);
-  const spanX = descriptor.tileWidth * levelScale;
-  const maxTileX = spanX > 0 ? Math.max(0, Math.ceil(worldW / spanX) - 1) : 0;
-  const tmsY = maxTileX - coord.y; // approximate sample TMS
+  const range = getDescriptorTileRange(descriptor, sampleCoord.z);
+  const tmsY = range.maxY - sampleCoord.y + range.minY;
 
   const replaceTokens = (template: string): string =>
     template
-      .replace(/\{z\}/g, String(coord.z))
-      .replace(/\{x\}/g, String(coord.x))
-      .replace(/\{y\}/g, String(coord.y))
+      .replace(/\{z\}/g, String(sampleCoord.z))
+      .replace(/\{x\}/g, String(sampleCoord.x))
+      .replace(/\{y\}/g, String(sampleCoord.y))
       .replace(/\{tmsY\}/g, String(tmsY))
       .replace(/\{ext\}/g, format);
 
@@ -212,5 +295,5 @@ export function previewTileUrlPath(
   const file = replaceTokens(filePattern);
   const url = [baseUrl, dir, file].filter((s) => s.length > 0).join('/');
 
-  return { url, validation };
+  return { url, coord: sampleCoord, validation };
 }

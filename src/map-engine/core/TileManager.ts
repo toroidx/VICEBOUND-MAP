@@ -165,8 +165,19 @@ export class TileManager {
   }
 
   public getStats(): TileCacheStats {
+    let loadedCount = 0;
+    let failedCount = 0;
+    for (const entry of this.cache.values()) {
+      if (entry.status === 'loaded') {
+        loadedCount += 1;
+      } else if (entry.status === 'error') {
+        failedCount += 1;
+      }
+    }
     return {
       cachedCount: this.cache.size,
+      loadedCount,
+      failedCount,
       maxEntries: this.budget.maxEntries,
       estimatedBytes: this.estimatedBytes,
       maxBytes: this.budget.maxBytes,

@@ -1,11 +1,15 @@
 import { Settings2, X, AlertCircle, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { previewTileUrlPath, type DatasetValidationResult } from '../map-engine/core/DatasetValidator';
 import type { TileSetDescriptor, TileOriginConvention } from '../map-engine/core/types';
+
+export type DatasetPresetId = 'vicebound' | 'synthetic';
 
 export interface DatasetConfigPanelProps {
   isOpen: boolean;
   onClose: () => void;
+  activePreset: DatasetPresetId;
+  onSelectPreset: (preset: DatasetPresetId) => void;
   descriptor: TileSetDescriptor;
   onUpdateDescriptor: (next: TileSetDescriptor) => void;
 }
@@ -13,15 +17,29 @@ export interface DatasetConfigPanelProps {
 export function DatasetConfigPanel({
   isOpen,
   onClose,
+  activePreset,
+  onSelectPreset,
   descriptor,
   onUpdateDescriptor,
 }: DatasetConfigPanelProps) {
-  const [draft, setDraft] = useState<TileSetDescriptor>({ ...descriptor });
+  const [draft, setDraft] = useState<TileSetDescriptor>(() => ({ ...descriptor }));
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraft({
+        ...descriptor,
+        tileIndexOffset: descriptor.tileIndexOffset
+          ? { ...descriptor.tileIndexOffset }
+          : { x: 0, y: 0 },
+      });
+    }
+  }, [isOpen, descriptor]);
 
   if (!isOpen) return null;
 
-  const preview = previewTileUrlPath(draft, { z: 2, x: 1, y: 1 });
+  const offset = draft.tileIndexOffset ?? { x: 0, y: 0 };
+  const preview = previewTileUrlPath(draft);
   const validation: DatasetValidationResult = preview.validation;
 
   const handleChange = <K extends keyof TileSetDescriptor>(
@@ -92,6 +110,35 @@ export function DatasetConfigPanel({
 
         {!isCollapsed && (
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 text-xs">
+            {/* Active Dataset Source Selector */}
+            <div>
+              <span className="block text-[#949AA8] font-medium mb-1.5">Dataset Source</span>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#090A0D] p-1 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => onSelectPreset('vicebound')}
+                  className={`min-h-[36px] rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                    activePreset === 'vicebound'
+                      ? 'bg-[#E5484D] text-white'
+                      : 'text-[#949AA8] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  VICEBOUND (GitHub)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectPreset('synthetic')}
+                  className={`min-h-[36px] rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                    activePreset === 'synthetic'
+                      ? 'bg-[#E5484D] text-white'
+                      : 'text-[#949AA8] hover:text-[#F3F4F6]'
+                  }`}
+                >
+                  Synthetic Fallback
+                </button>
+              </div>
+            </div>
+
             {/* Dataset Name */}
             <div>
               <label className="block text-[#949AA8] font-medium mb-1">Dataset ID</label>
@@ -162,6 +209,58 @@ export function DatasetConfigPanel({
               </div>
             </div>
 
+            {/* Tile Index Offset X & Y */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[#949AA8] font-medium mb-1">
+                  Tile Offset X (Max Zoom)
+                </label>
+                <input
+                  type="number"
+                  step={1}
+                  value={offset.x}
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value);
+                    handleChange('tileIndexOffset', {
+                      x: Number.isFinite(parsed) ? parsed : 0,
+                      y: offset.y,
+                    });
+                  }}
+                  className="h-9 w-full rounded-md border border-white/10 bg-[#090A0D] px-2 text-xs font-mono text-[#F3F4F6] focus:border-[#E5484D] focus:outline-none tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[#949AA8] font-medium mb-1">
+                  Tile Offset Y (Max Zoom)
+                </label>
+                <input
+                  type="number"
+                  step={1}
+                  value={offset.y}
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value);
+                    handleChange('tileIndexOffset', {
+                      x: offset.x,
+                      y: Number.isFinite(parsed) ? parsed : 0,
+                    });
+                  }}
+                  className="h-9 w-full rounded-md border border-white/10 bg-[#090A0D] px-2 text-xs font-mono text-[#F3F4F6] focus:border-[#E5484D] focus:outline-none tabular-nums"
+                />
+              </div>
+            </div>
+
+            {/* Base URL */}
+            <div>
+              <label className="block text-[#949AA8] font-medium mb-1">Base URL</label>
+              <input
+                type="text"
+                value={draft.baseUrl ?? ''}
+                onChange={(e) => handleChange('baseUrl', e.target.value)}
+                placeholder="(local or remote URL)"
+                className="h-9 w-full rounded-md border border-white/10 bg-[#090A0D] px-3 text-xs font-mono text-[#F3F4F6] focus:border-[#E5484D] focus:outline-none"
+              />
+            </div>
+
             {/* Directory Pattern & Filename Pattern */}
             <div>
               <label className="block text-[#949AA8] font-medium mb-1">Directory Pattern</label>
@@ -186,7 +285,7 @@ export function DatasetConfigPanel({
             {/* Resolved URL Preview */}
             <div className="rounded-lg border border-white/10 bg-[#090A0D] p-3">
               <span className="block text-[11px] font-medium text-[#949AA8] mb-1">
-                Resolved Sample Tile URL (Z2 X1 Y1):
+                Resolved Sample Tile URL (Z{preview.coord.z} X{preview.coord.x} Y{preview.coord.y}):
               </span>
               <code className="block font-mono text-[11px] text-[#38BDF8] break-all">
                 {preview.url || '(empty URL)'}

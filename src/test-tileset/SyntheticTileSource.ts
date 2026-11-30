@@ -1,5 +1,7 @@
 import {
+  createDatasetConfigFromDescriptor,
   getDescriptorTileRange,
+  getTileWorldBounds,
   makeTileKey,
   type TileAsset,
   type TileCoord,
@@ -205,9 +207,12 @@ export class SyntheticTileSource implements TileSource {
     ctx.fillText(key, size / 2, size / 2 - 12);
 
     // World origin coordinate sub-label
-    const levelScale = Math.pow(2, this.descriptor.maxZoom - coord.z);
-    const worldX = this.descriptor.worldBounds.minX + coord.x * size * levelScale;
-    const worldY = this.descriptor.worldBounds.minY + coord.y * size * levelScale;
+    const tileBounds = getTileWorldBounds(
+      coord,
+      createDatasetConfigFromDescriptor(this.descriptor),
+    );
+    const worldX = tileBounds.minX;
+    const worldY = tileBounds.minY;
 
     ctx.fillStyle = '#949AA8';
     ctx.font = '500 11px "JetBrains Mono", monospace';

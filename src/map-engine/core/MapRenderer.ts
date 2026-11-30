@@ -1,6 +1,6 @@
 import {
   getDatasetOrigin,
-  getDatasetWorldBounds,
+  getDatasetPopulatedBounds,
   getTileWorldBounds,
   getZoomScale,
   worldToScreen,
@@ -124,7 +124,7 @@ export class Canvas2DRenderer implements IMapRenderer {
     ctx.fillRect(0, 0, width, height);
 
     const visibleTiles = tileManager.syncViewport(viewport);
-    const worldBounds = getDatasetWorldBounds(dataset);
+    const worldBounds = getDatasetPopulatedBounds(dataset);
     const worldOrigin = worldToScreen(
       { x: worldBounds.minX, y: worldBounds.minY },
       viewport,
@@ -279,7 +279,7 @@ export class Canvas2DRenderer implements IMapRenderer {
     dataset: MapDatasetConfig,
   ): void {
     const scale = getZoomScale(viewport.zoom, dataset);
-    const worldBounds = getDatasetWorldBounds(dataset);
+    const worldBounds = getDatasetPopulatedBounds(dataset);
     const origin = worldToScreen(
       { x: worldBounds.minX, y: worldBounds.minY },
       viewport,

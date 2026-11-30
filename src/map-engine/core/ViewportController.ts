@@ -1,6 +1,6 @@
 import {
   clamp,
-  getDatasetWorldBounds,
+  getDatasetPopulatedBounds,
   getZoomScale,
   screenToWorld,
 } from './CoordinateSystem';
@@ -22,7 +22,7 @@ export class ViewportController {
   }) {
     this.dataset = options.dataset;
     this.maxDevicePixelRatio = options.maxDevicePixelRatio ?? 2;
-    const worldBounds = getDatasetWorldBounds(options.dataset);
+    const populatedBounds = getDatasetPopulatedBounds(options.dataset);
 
     this.initialZoom = clamp(
       options.initialZoom ?? options.dataset.minZoom,
@@ -30,8 +30,8 @@ export class ViewportController {
       options.dataset.maxZoom,
     );
     this.initialCenter = options.initialCenter ?? {
-      x: (worldBounds.minX + worldBounds.maxX) / 2,
-      y: (worldBounds.minY + worldBounds.maxY) / 2,
+      x: (populatedBounds.minX + populatedBounds.maxX) / 2,
+      y: (populatedBounds.minY + populatedBounds.maxY) / 2,
     };
 
     this.state = {
@@ -82,7 +82,7 @@ export class ViewportController {
     const scale = getZoomScale(this.state.zoom, this.dataset);
     if (scale <= 0) return;
 
-    const bounds = getDatasetWorldBounds(this.dataset);
+    const bounds = getDatasetPopulatedBounds(this.dataset);
     const nextCenterX = clamp(
       this.state.centerX - deltaScreenX / scale,
       bounds.minX,
@@ -117,7 +117,7 @@ export class ViewportController {
       y: this.state.viewportHeight / 2,
     };
 
-    const bounds = getDatasetWorldBounds(this.dataset);
+    const bounds = getDatasetPopulatedBounds(this.dataset);
     const worldBefore = screenToWorld(anchor, this.state, this.dataset);
     const nextScale = getZoomScale(clampedZoom, this.dataset);
 
@@ -146,7 +146,7 @@ export class ViewportController {
   }
 
   public setCenter(x: number, y: number): void {
-    const bounds = getDatasetWorldBounds(this.dataset);
+    const bounds = getDatasetPopulatedBounds(this.dataset);
     const nextCenterX = clamp(x, bounds.minX, bounds.maxX);
     const nextCenterY = clamp(y, bounds.minY, bounds.maxY);
     if (nextCenterX === this.state.centerX && nextCenterY === this.state.centerY) {

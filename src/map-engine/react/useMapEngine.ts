@@ -63,6 +63,7 @@ export function useMapEngine({
 
   const rafIdRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isAttachedRef = useRef<boolean>(false);
 
   const scheduleRender = useMemo(() => {
     return () => {
@@ -80,13 +81,22 @@ export function useMapEngine({
 
   const attachCanvas = useMemo(() => {
     return (canvas: HTMLCanvasElement | null) => {
-      if (canvasRef.current === canvas) return;
-      if (canvasRef.current) {
+      if (canvasRef.current === canvas) {
+        if (canvas && !isAttachedRef.current) {
+          renderer.attach(canvas);
+          isAttachedRef.current = true;
+          scheduleRender();
+        }
+        return;
+      }
+      if (canvasRef.current && isAttachedRef.current) {
         renderer.detach();
+        isAttachedRef.current = false;
       }
       canvasRef.current = canvas;
       if (canvas) {
         renderer.attach(canvas);
+        isAttachedRef.current = true;
         scheduleRender();
       }
     };
@@ -124,11 +134,19 @@ export function useMapEngine({
   }, [controller, tileManager, scheduleRender]);
 
   useEffect(() => {
+    if (canvasRef.current && !isAttachedRef.current) {
+      renderer.attach(canvasRef.current);
+      isAttachedRef.current = true;
+      scheduleRender();
+    }
     return () => {
       tileManager.dispose();
-      renderer.detach();
+      if (isAttachedRef.current) {
+        renderer.detach();
+        isAttachedRef.current = false;
+      }
     };
-  }, [tileManager, renderer]);
+  }, [tileManager, renderer, scheduleRender]);
 
   return {
     viewport,

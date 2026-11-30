@@ -29,6 +29,8 @@ export interface MapDatasetConfig {
   worldWidth: number;
   worldHeight: number;
   worldBounds?: BoundingBox;
+  populatedBounds?: BoundingBox;
+  tileIndexOffset?: Point2D;
   tileSize: number;
   tileHeight?: number;
   minZoom: number;
@@ -44,6 +46,8 @@ export interface TileSetDescriptor {
   minZoom: number;
   maxZoom: number;
   worldBounds: BoundingBox;
+  populatedBounds?: BoundingBox;
+  tileIndexOffset?: Point2D;
   origin: TileOriginConvention;
   baseUrl?: string;
   directoryPattern?: string;
@@ -100,6 +104,8 @@ export interface TileCacheBudget {
 
 export interface TileCacheStats {
   cachedCount: number;
+  loadedCount: number;
+  failedCount: number;
   maxEntries: number;
   estimatedBytes: number;
   maxBytes: number;

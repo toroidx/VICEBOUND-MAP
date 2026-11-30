@@ -1,6 +1,9 @@
-import { UrlTemplateTileSource } from './TileSource';
+import {
+  UrlTemplateTileSource,
+  createDatasetConfigFromDescriptor,
+} from './TileSource';
 import { validateDatasetDescriptor, type DatasetValidationResult } from './DatasetValidator';
-import type { TileSetDescriptor, TileSource } from './types';
+import type { MapDatasetConfig, TileSetDescriptor, TileSource } from './types';
 
 /**
  * Robust DatasetAdapter that validates a TileSetDescriptor and instantiates
@@ -27,6 +30,10 @@ export class DatasetAdapter {
 
   public getDescriptor(): TileSetDescriptor {
     return this.descriptor;
+  }
+
+  public getDatasetConfig(): MapDatasetConfig {
+    return createDatasetConfigFromDescriptor(this.descriptor);
   }
 
   public getValidationResult(): DatasetValidationResult {

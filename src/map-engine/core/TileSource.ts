@@ -1,3 +1,4 @@
+import { getTileRangeForZoom } from './CoordinateSystem';
 import type {
   MapDatasetConfig,
   TileCoord,
@@ -7,31 +8,14 @@ import type {
 } from './types';
 
 /**
- * Computes default tile coordinate bounds for a given zoom level from a
- * TileSetDescriptor's worldBounds and tile dimensions.
+ * Computes tile coordinate bounds for a given zoom level from a
+ * TileSetDescriptor, accounting for tileIndexOffset and populatedBounds.
  */
 export function getDescriptorTileRange(
   descriptor: TileSetDescriptor,
   z: number,
 ): TileCoordBounds {
-  const explicit = descriptor.tileRanges?.[z];
-  if (explicit) {
-    return explicit;
-  }
-
-  const levelScale = Math.pow(2, descriptor.maxZoom - z);
-  const tileHeight = descriptor.tileHeight ?? descriptor.tileWidth;
-  const spanX = descriptor.tileWidth * levelScale;
-  const spanY = tileHeight * levelScale;
-  const worldW = Math.max(0, descriptor.worldBounds.maxX - descriptor.worldBounds.minX);
-  const worldH = Math.max(0, descriptor.worldBounds.maxY - descriptor.worldBounds.minY);
-
-  return {
-    minX: 0,
-    maxX: Math.max(0, Math.ceil(worldW / spanX) - 1),
-    minY: 0,
-    maxY: Math.max(0, Math.ceil(worldH / spanY) - 1),
-  };
+  return getTileRangeForZoom(createDatasetConfigFromDescriptor(descriptor), z);
 }
 
 /**
@@ -49,6 +33,8 @@ export function createDatasetConfigFromDescriptor(
     worldWidth,
     worldHeight,
     worldBounds: descriptor.worldBounds,
+    populatedBounds: descriptor.populatedBounds,
+    tileIndexOffset: descriptor.tileIndexOffset,
     tileSize: descriptor.tileWidth,
     tileHeight: descriptor.tileHeight ?? descriptor.tileWidth,
     minZoom: descriptor.minZoom,

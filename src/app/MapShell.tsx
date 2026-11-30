@@ -10,26 +10,55 @@ import {
   type MarkerItem,
   type TileSetDescriptor,
 } from '../map-engine';
+import {
+  VICEBOUND_DATASET_DESCRIPTOR,
+  createViceboundDatasetAdapter,
+} from '../datasets/viceboundDataset';
 import { SyntheticTileSource } from '../test-tileset/SyntheticTileSource';
 import { SearchFilterPanel } from './SearchFilterPanel';
-import { DatasetConfigPanel } from './DatasetConfigPanel';
+import {
+  DatasetConfigPanel,
+  type DatasetPresetId,
+} from './DatasetConfigPanel';
 
 const EMPTY_MARKERS: readonly MarkerItem[] = [];
 
 export function MapShell() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [activePreset, setActivePreset] = useState<DatasetPresetId>('vicebound');
 
-  const [descriptor, setDescriptor] = useState<TileSetDescriptor>(() => {
-    const s = new SyntheticTileSource();
-    return s.descriptor;
-  });
+  const [viceboundDescriptor, setViceboundDescriptor] = useState<TileSetDescriptor>(
+    () => VICEBOUND_DATASET_DESCRIPTOR,
+  );
 
-  const tileSource = useMemo(() => new SyntheticTileSource(), []);
-  const engineConfig = useMemo<MapEngineConfig>(
-    () => ({
-      dataset: createDatasetConfigFromDescriptor(descriptor),
-      initialZoom: 2,
+  const syntheticSource = useMemo(() => new SyntheticTileSource(), []);
+  const [syntheticDescriptor, setSyntheticDescriptor] = useState<TileSetDescriptor>(
+    () => ({ ...syntheticSource.descriptor }),
+  );
+
+  const activeAdapter = useMemo(() => {
+    if (activePreset !== 'vicebound') return null;
+    return createViceboundDatasetAdapter(viceboundDescriptor);
+  }, [activePreset, viceboundDescriptor]);
+
+  const activeDescriptor =
+    activePreset === 'vicebound' ? viceboundDescriptor : syntheticDescriptor;
+
+  const activeTileSource =
+    activePreset === 'vicebound' && activeAdapter
+      ? activeAdapter.getTileSource()
+      : syntheticSource;
+
+  const engineConfig = useMemo<MapEngineConfig>(() => {
+    const dataset =
+      activePreset === 'vicebound' && activeAdapter
+        ? activeAdapter.getDatasetConfig()
+        : createDatasetConfigFromDescriptor(syntheticDescriptor);
+
+    return {
+      dataset,
+      initialZoom: activePreset === 'vicebound' ? 10 : 2,
       maxDevicePixelRatio: 2,
       tileBudget: {
         maxEntries: 96,
@@ -37,30 +66,41 @@ export function MapShell() {
         maxConcurrentLoads: 6,
         prefetchMarginTiles: 1,
       },
-    }),
-    [descriptor],
-  );
+    };
+  }, [activePreset, activeAdapter, syntheticDescriptor]);
 
   const engine = useMapEngine({
     config: engineConfig,
-    tileSource,
+    tileSource: activeTileSource,
   });
 
   const { viewport } = engine;
   const dataset = engine.controller.getDataset();
 
+  const handleSelectPreset = (preset: DatasetPresetId) => {
+    setActivePreset(preset);
+  };
+
   const handleUpdateDescriptor = (next: TileSetDescriptor) => {
-    setDescriptor(next);
-    tileSource.descriptor.tileWidth = next.tileWidth;
-    tileSource.descriptor.tileHeight = next.tileHeight ?? next.tileWidth;
-    tileSource.descriptor.minZoom = next.minZoom;
-    tileSource.descriptor.maxZoom = next.maxZoom;
-    tileSource.descriptor.worldBounds = next.worldBounds;
-    tileSource.descriptor.origin = next.origin;
-    tileSource.descriptor.imageFormat = next.imageFormat;
-    tileSource.descriptor.directoryPattern = next.directoryPattern;
-    tileSource.descriptor.filenamePattern = next.filenamePattern;
-    engine.tileManager.setDataset(createDatasetConfigFromDescriptor(next));
+    if (activePreset === 'vicebound') {
+      setViceboundDescriptor(next);
+    } else {
+      setSyntheticDescriptor(next);
+      syntheticSource.descriptor.id = next.id;
+      syntheticSource.descriptor.tileWidth = next.tileWidth;
+      syntheticSource.descriptor.tileHeight = next.tileHeight ?? next.tileWidth;
+      syntheticSource.descriptor.minZoom = next.minZoom;
+      syntheticSource.descriptor.maxZoom = next.maxZoom;
+      syntheticSource.descriptor.worldBounds = next.worldBounds;
+      syntheticSource.descriptor.populatedBounds = next.populatedBounds;
+      syntheticSource.descriptor.tileIndexOffset = next.tileIndexOffset;
+      syntheticSource.descriptor.origin = next.origin;
+      syntheticSource.descriptor.imageFormat = next.imageFormat;
+      syntheticSource.descriptor.directoryPattern = next.directoryPattern;
+      syntheticSource.descriptor.filenamePattern = next.filenamePattern;
+      engine.tileManager.setDataset(createDatasetConfigFromDescriptor(next));
+      engine.tileManager.clear();
+    }
     setIsConfigOpen(false);
   };
 
@@ -108,7 +148,9 @@ export function MapShell() {
         <DatasetConfigPanel
           isOpen={isConfigOpen}
           onClose={() => setIsConfigOpen(false)}
-          descriptor={descriptor}
+          activePreset={activePreset}
+          onSelectPreset={handleSelectPreset}
+          descriptor={activeDescriptor}
           onUpdateDescriptor={handleUpdateDescriptor}
         />
 
@@ -117,7 +159,7 @@ export function MapShell() {
           onClose={() => setIsSearchOpen(false)}
         />
 
-        <main className="relative min-w-0 flex-1">
+        <main className="relative h-full min-w-0 flex-1">
           <MapViewport
             engine={engine}
             hasTileSource={engine.tileManager.hasSource()}
@@ -127,18 +169,6 @@ export function MapShell() {
               viewport={viewport}
               dataset={dataset}
             />
-
-            {/* Coordinate readout — quiet unboxed tabular readout */}
-            <div
-              aria-label="Current viewport coordinates"
-              className="pointer-events-none absolute bottom-4 left-4 pb-safe flex items-center gap-2 font-mono text-xs tabular-nums text-[#949AA8]"
-            >
-              <span>X {Math.round(viewport.centerX)}</span>
-              <span aria-hidden="true">·</span>
-              <span>Y {Math.round(viewport.centerY)}</span>
-              <span aria-hidden="true">·</span>
-              <span>Z {viewport.zoom.toFixed(1)}</span>
-            </div>
 
             {/* Thumb-zone zoom and reset controls */}
             <div className="absolute bottom-4 right-4 pb-safe z-20">

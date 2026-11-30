@@ -42,6 +42,61 @@ export function getDatasetOrigin(dataset: MapDatasetConfig): TileOriginConventio
   return dataset.origin ?? 'top-left';
 }
 
+export function getDatasetTileIndexOffset(dataset: MapDatasetConfig): Point2D {
+  return dataset.tileIndexOffset ?? { x: 0, y: 0 };
+}
+
+/**
+ * World-space origin corresponding to global tile index (0, 0) at maxZoom,
+ * accounting for configurable non-zero tileIndexOffset.
+ */
+export function getTileGridOrigin(dataset: MapDatasetConfig): Point2D {
+  const worldBounds = getDatasetWorldBounds(dataset);
+  const { width: tileW, height: tileH } = getDatasetTileSize(dataset);
+  const offset = getDatasetTileIndexOffset(dataset);
+  const origin = getDatasetOrigin(dataset);
+
+  return {
+    x: worldBounds.minX - offset.x * tileW,
+    y:
+      origin === 'bottom-left'
+        ? worldBounds.maxY + offset.y * tileH
+        : worldBounds.minY - offset.y * tileH,
+  };
+}
+
+/**
+ * Populated world bounds used for camera centering, panning limits, and
+ * viewport clipping. Falls back to tileRanges[maxZoom] when present, or
+ * dataset worldBounds when omitted.
+ */
+export function getDatasetPopulatedBounds(dataset: MapDatasetConfig): BoundingBox {
+  if (dataset.populatedBounds) {
+    return dataset.populatedBounds;
+  }
+
+  const worldBounds = getDatasetWorldBounds(dataset);
+  const maxZoomRange = dataset.tileRanges?.[dataset.maxZoom];
+  if (maxZoomRange) {
+    const minTileBounds = getTileWorldBounds(
+      { z: dataset.maxZoom, x: maxZoomRange.minX, y: maxZoomRange.minY },
+      dataset,
+    );
+    const maxTileBounds = getTileWorldBounds(
+      { z: dataset.maxZoom, x: maxZoomRange.maxX, y: maxZoomRange.maxY },
+      dataset,
+    );
+    return {
+      minX: Math.max(worldBounds.minX, Math.min(minTileBounds.minX, maxTileBounds.minX)),
+      minY: Math.max(worldBounds.minY, Math.min(minTileBounds.minY, maxTileBounds.minY)),
+      maxX: Math.min(worldBounds.maxX, Math.max(minTileBounds.maxX, maxTileBounds.maxX)),
+      maxY: Math.min(worldBounds.maxY, Math.max(minTileBounds.maxY, maxTileBounds.maxY)),
+    };
+  }
+
+  return worldBounds;
+}
+
 export function getTileRangeForZoom(
   dataset: MapDatasetConfig,
   z: number,
@@ -51,20 +106,38 @@ export function getTileRangeForZoom(
     return explicit;
   }
 
-  const worldBounds = getDatasetWorldBounds(dataset);
+  const bounds = dataset.populatedBounds ?? getDatasetWorldBounds(dataset);
+  const gridOrigin = getTileGridOrigin(dataset);
   const { width: tileW, height: tileH } = getDatasetTileSize(dataset);
   const levelScale = Math.pow(2, dataset.maxZoom - z);
   const spanX = tileW * levelScale;
   const spanY = tileH * levelScale;
-  const worldW = Math.max(0, worldBounds.maxX - worldBounds.minX);
-  const worldH = Math.max(0, worldBounds.maxY - worldBounds.minY);
+  const origin = getDatasetOrigin(dataset);
 
-  return {
-    minX: 0,
-    maxX: spanX > 0 ? Math.max(0, Math.ceil(worldW / spanX) - 1) : 0,
-    minY: 0,
-    maxY: spanY > 0 ? Math.max(0, Math.ceil(worldH / spanY) - 1) : 0,
-  };
+  const EPS = 1e-9;
+  const minX = spanX > 0 ? Math.floor((bounds.minX - gridOrigin.x) / spanX) : 0;
+  const maxX =
+    spanX > 0
+      ? Math.max(minX, Math.floor((bounds.maxX - gridOrigin.x - EPS) / spanX))
+      : minX;
+
+  if (origin === 'bottom-left') {
+    const minY =
+      spanY > 0 ? Math.floor((gridOrigin.y - bounds.maxY) / spanY) : 0;
+    const maxY =
+      spanY > 0
+        ? Math.max(minY, Math.floor((gridOrigin.y - bounds.minY - EPS) / spanY))
+        : minY;
+    return { minX, maxX, minY, maxY };
+  }
+
+  const minY = spanY > 0 ? Math.floor((bounds.minY - gridOrigin.y) / spanY) : 0;
+  const maxY =
+    spanY > 0
+      ? Math.max(minY, Math.floor((bounds.maxY - gridOrigin.y - EPS) / spanY))
+      : minY;
+
+  return { minX, maxX, minY, maxY };
 }
 
 /**
@@ -107,13 +180,13 @@ export function screenToWorld(
 }
 
 /**
- * Resolution-independent [0..1] coordinates for persistent marker storage.
+ * Resolution-independent [0..1] coordinates relative to populated bounds.
  */
 export function worldToNormalized(
   worldPoint: Point2D,
   dataset: MapDatasetConfig,
 ): Point2D {
-  const bounds = getDatasetWorldBounds(dataset);
+  const bounds = getDatasetPopulatedBounds(dataset);
   const spanX = bounds.maxX - bounds.minX;
   const spanY = bounds.maxY - bounds.minY;
   return {
@@ -126,7 +199,7 @@ export function normalizedToWorld(
   normalizedPoint: Point2D,
   dataset: MapDatasetConfig,
 ): Point2D {
-  const bounds = getDatasetWorldBounds(dataset);
+  const bounds = getDatasetPopulatedBounds(dataset);
   return {
     x: bounds.minX + normalizedPoint.x * (bounds.maxX - bounds.minX),
     y: bounds.minY + normalizedPoint.y * (bounds.maxY - bounds.minY),
@@ -174,30 +247,31 @@ export function getVisibleTiles(
     return [];
   }
 
-  const worldBounds = getDatasetWorldBounds(dataset);
+  const populatedBounds = getDatasetPopulatedBounds(dataset);
   const viewBounds = getVisibleWorldBounds(viewport, dataset);
 
-  // If viewport does not intersect dataset worldBounds at all, return empty
+  // If viewport does not intersect populatedBounds at all, return empty
   if (
-    viewBounds.maxX < worldBounds.minX ||
-    viewBounds.minX > worldBounds.maxX ||
-    viewBounds.maxY < worldBounds.minY ||
-    viewBounds.minY > worldBounds.maxY
+    viewBounds.maxX < populatedBounds.minX ||
+    viewBounds.minX > populatedBounds.maxX ||
+    viewBounds.maxY < populatedBounds.minY ||
+    viewBounds.minY > populatedBounds.maxY
   ) {
     return [];
   }
 
+  const gridOrigin = getTileGridOrigin(dataset);
   const origin = getDatasetOrigin(dataset);
   const range = getTileRangeForZoom(dataset, z);
 
   const minTileX = clamp(
-    Math.floor((viewBounds.minX - worldBounds.minX) / tileWorldSpanX) -
+    Math.floor((viewBounds.minX - gridOrigin.x) / tileWorldSpanX) -
       prefetchMarginTiles,
     range.minX,
     range.maxX,
   );
   const maxTileX = clamp(
-    Math.floor((viewBounds.maxX - worldBounds.minX) / tileWorldSpanX) +
+    Math.floor((viewBounds.maxX - gridOrigin.x) / tileWorldSpanX) +
       prefetchMarginTiles,
     range.minX,
     range.maxX,
@@ -205,13 +279,13 @@ export function getVisibleTiles(
 
   const rawMinTileY =
     origin === 'bottom-left'
-      ? Math.floor((worldBounds.maxY - viewBounds.maxY) / tileWorldSpanY)
-      : Math.floor((viewBounds.minY - worldBounds.minY) / tileWorldSpanY);
+      ? Math.floor((gridOrigin.y - viewBounds.maxY) / tileWorldSpanY)
+      : Math.floor((viewBounds.minY - gridOrigin.y) / tileWorldSpanY);
 
   const rawMaxTileY =
     origin === 'bottom-left'
-      ? Math.floor((worldBounds.maxY - viewBounds.minY) / tileWorldSpanY)
-      : Math.floor((viewBounds.maxY - worldBounds.minY) / tileWorldSpanY);
+      ? Math.floor((gridOrigin.y - viewBounds.minY) / tileWorldSpanY)
+      : Math.floor((viewBounds.maxY - gridOrigin.y) / tileWorldSpanY);
 
   const minTileY = clamp(rawMinTileY - prefetchMarginTiles, range.minY, range.maxY);
   const maxTileY = clamp(rawMaxTileY + prefetchMarginTiles, range.minY, range.maxY);
@@ -220,11 +294,11 @@ export function getVisibleTiles(
     return [];
   }
 
-  const centerTileX = (viewport.centerX - worldBounds.minX) / tileWorldSpanX;
+  const centerTileX = (viewport.centerX - gridOrigin.x) / tileWorldSpanX;
   const centerTileY =
     origin === 'bottom-left'
-      ? (worldBounds.maxY - viewport.centerY) / tileWorldSpanY
-      : (viewport.centerY - worldBounds.minY) / tileWorldSpanY;
+      ? (gridOrigin.y - viewport.centerY) / tileWorldSpanY
+      : (viewport.centerY - gridOrigin.y) / tileWorldSpanY;
 
   const tiles: Array<{ coord: TileCoord; distSq: number }> = [];
 
@@ -245,25 +319,25 @@ export function getVisibleTiles(
 
 /**
  * Returns the full unclipped world-space bounding box of a single tile.
- * Edge tiles overlapping worldBounds are clipped by the renderer so images are
+ * Edge tiles overlapping populatedBounds are clipped by the renderer so images are
  * never squashed or distorted.
  */
 export function getTileWorldBounds(
   coord: TileCoord,
   dataset: MapDatasetConfig,
 ): BoundingBox {
-  const worldBounds = getDatasetWorldBounds(dataset);
+  const gridOrigin = getTileGridOrigin(dataset);
   const { width: tileW, height: tileH } = getDatasetTileSize(dataset);
   const levelScale = Math.pow(2, dataset.maxZoom - coord.z);
   const spanX = tileW * levelScale;
   const spanY = tileH * levelScale;
   const origin = getDatasetOrigin(dataset);
 
-  const minX = worldBounds.minX + coord.x * spanX;
+  const minX = gridOrigin.x + coord.x * spanX;
   const maxX = minX + spanX;
 
   if (origin === 'bottom-left') {
-    const maxY = worldBounds.maxY - coord.y * spanY;
+    const maxY = gridOrigin.y - coord.y * spanY;
     return {
       minX,
       minY: maxY - spanY,
@@ -272,7 +346,7 @@ export function getTileWorldBounds(
     };
   }
 
-  const minY = worldBounds.minY + coord.y * spanY;
+  const minY = gridOrigin.y + coord.y * spanY;
   return {
     minX,
     minY,
