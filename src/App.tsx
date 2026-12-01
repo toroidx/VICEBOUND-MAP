@@ -1,7 +1,7 @@
-import { MapShell } from './app/MapShell';
+import { MapShell, type MapShellProps } from './app/MapShell';
 
-export function App() {
-  return <MapShell />;
+export function App(props: MapShellProps = {}) {
+  return <MapShell {...props} />;
 }
 
 export default App;

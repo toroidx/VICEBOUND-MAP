@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,9 @@ import { getRegionTitle, isFullColorPoiIcon, PoiCategoryIcon, type PoiMarker } f
 export interface PoiDetailCardProps {
   marker: PoiMarker | null;
   candidates: readonly PoiMarker[];
+  isFound?: boolean;
+  foundPoiIds?: ReadonlySet<string>;
+  onToggleFound?: (marker: PoiMarker) => void;
   onSelectCandidate: (marker: PoiMarker) => void;
   onClose: () => void;
 }
@@ -106,6 +110,9 @@ function renderFormattedDescription(rawDescription: string): ReactNode {
 export function PoiDetailCard({
   marker,
   candidates,
+  isFound: isFoundProp,
+  foundPoiIds,
+  onToggleFound,
   onSelectCandidate,
   onClose,
 }: PoiDetailCardProps) {
@@ -238,6 +245,8 @@ export function PoiDetailCard({
   const hasDescription = rawDesc.length > 0;
   const regionTitle =
     marker.metadata?.regionTitle ?? getRegionTitle(marker.metadata?.regionId);
+  const isFound =
+    isFoundProp ?? (foundPoiIds ? foundPoiIds.has(marker.id) : false);
 
   const activeCandidateIndex = candidates.findIndex((c) => c.id === marker.id);
   const hasMultipleCandidates = candidates.length > 1 && activeCandidateIndex !== -1;
@@ -285,7 +294,9 @@ export function PoiDetailCard({
             <div className="flex min-w-0 flex-1 items-start gap-3">
               {/* Category icon container */}
               <div
-                className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-opacity duration-150 ${
+                  isFound ? 'opacity-45' : 'opacity-100'
+                }`}
                 style={
                   isPinBadge
                     ? {
@@ -320,6 +331,14 @@ export function PoiDetailCard({
                         ·
                       </span>
                       <span>{categoryGroup}</span>
+                    </>
+                  )}
+                  {isFound && (
+                    <>
+                      <span aria-hidden="true" className="text-[#646D7E]">
+                        ·
+                      </span>
+                      <span className="font-medium text-emerald-400">Found</span>
                     </>
                   )}
                 </div>
@@ -386,6 +405,7 @@ export function PoiDetailCard({
               >
                 {candidates.map((cand) => {
                   const isCurrent = cand.id === marker.id;
+                  const candIsFound = foundPoiIds ? foundPoiIds.has(cand.id) : false;
                   const candCat = cand.metadata?.category;
                   const candColor = candCat?.color ?? '#E5484D';
                   const candIcon = candCat?.icon ?? 'help-circle';
@@ -411,7 +431,9 @@ export function PoiDetailCard({
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border"
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-opacity duration-150 ${
+                            candIsFound ? 'opacity-45' : 'opacity-100'
+                          }`}
                           style={
                             candIsPinBadge
                               ? {
@@ -434,7 +456,13 @@ export function PoiDetailCard({
                           />
                         </span>
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-medium">{candTitle}</div>
+                          <div
+                            className={`truncate text-xs font-medium ${
+                              candIsFound && !isCurrent ? 'text-[#8B93A3]' : ''
+                            }`}
+                          >
+                            {candTitle}
+                          </div>
                           {candCatName && candCatName !== candTitle && (
                             <div className="truncate text-[11px] text-[#646D7E]">
                               {candCatName}
@@ -442,11 +470,20 @@ export function PoiDetailCard({
                           )}
                         </div>
                       </div>
-                      {isCurrent && (
-                        <span className="shrink-0 text-[11px] font-medium text-[#38BDF8]">
-                          Selected
-                        </span>
-                      )}
+                      <div className="flex shrink-0 items-center gap-2">
+                        {candIsFound && (
+                          <Check
+                            className="h-3.5 w-3.5 text-emerald-400"
+                            strokeWidth={2.2}
+                            aria-label="Found"
+                          />
+                        )}
+                        {isCurrent && (
+                          <span className="text-[11px] font-medium text-[#38BDF8]">
+                            Selected
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -465,10 +502,40 @@ export function PoiDetailCard({
           </div>
         )}
 
-        {/* Subdued metadata footer (non-empty fields only) */}
-        {regionTitle && (
-          <div className="poi-card-drag-zone cursor-grab active:cursor-grabbing select-none touch-none border-t border-white/10 px-4 py-2.5 flex flex-wrap items-center gap-x-2 text-[11px] text-[#8B93A3]">
-            <span>{regionTitle}</span>
+        {/* Metadata footer & Found action */}
+        {(regionTitle || onToggleFound) && (
+          <div className="poi-card-drag-zone cursor-grab active:cursor-grabbing select-none touch-none border-t border-white/10 px-4 py-2.5 flex items-center justify-between gap-3">
+            {regionTitle && (
+              <span className="min-w-0 truncate text-[11px] text-[#8B93A3]">
+                {regionTitle}
+              </span>
+            )}
+            {onToggleFound && (
+              <button
+                type="button"
+                onClick={() => onToggleFound(marker)}
+                aria-pressed={isFound}
+                aria-label={
+                  isFound ? `Unmark ${title} as found` : `Mark ${title} as found`
+                }
+                className={`flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5484D] ${
+                  regionTitle ? 'ml-auto' : 'w-full'
+                } ${
+                  isFound
+                    ? 'border-emerald-500/45 bg-emerald-500/18 text-emerald-300 hover:bg-emerald-500/25'
+                    : 'border-white/14 bg-white/[0.06] text-[#CBD5E1] hover:bg-white/12 hover:text-[#F3F4F6]'
+                }`}
+              >
+                <Check
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    isFound ? 'text-emerald-400' : 'text-[#8B93A3]'
+                  }`}
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <span>{isFound ? 'Found' : 'Mark Found'}</span>
+              </button>
+            )}
           </div>
         )}
         </section>

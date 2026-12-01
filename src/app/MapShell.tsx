@@ -18,7 +18,10 @@ import {
   getAllPoiCategories,
   getMarkerTapHitRadius,
   loadLeonidaPois,
+  useFoundPois,
+  type FoundPoiChangeEvent,
   type PoiCategoryGroup,
+  type PoiFoundStorageAdapter,
   type PoiMarker,
 } from '../poi';
 import { PoiDetailCard } from './PoiDetailCard';
@@ -27,7 +30,23 @@ import { PoiSearchBar } from './PoiSearchBar';
 
 const EMPTY_POIS: readonly PoiMarker[] = [];
 
-export function MapShell() {
+export interface MapShellProps {
+  /** Optional controlled set of found POI IDs provided by the main VICEBOUND app. */
+  foundPoiIds?: ReadonlySet<string>;
+  /** Optional initial found POI IDs when operating in uncontrolled mode. */
+  initialFoundPoiIds?: Iterable<string>;
+  /** Optional custom persistence adapter (defaults to localStorage). */
+  foundStorageAdapter?: PoiFoundStorageAdapter | null;
+  /** Callback fired whenever a user marks or unmarks a POI as found. */
+  onFoundPoiChange?: (event: FoundPoiChangeEvent) => void;
+}
+
+export function MapShell({
+  foundPoiIds,
+  initialFoundPoiIds,
+  foundStorageAdapter,
+  onFoundPoiChange,
+}: MapShellProps = {}) {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const adapter = useMemo(
@@ -80,6 +99,14 @@ export function MapShell() {
   const [tapCandidates, setTapCandidates] = useState<readonly PoiMarker[]>(
     EMPTY_POIS,
   );
+
+  // Found POI tracking (localStorage by default; controllable & bridge-ready for main app)
+  const { foundIds, isFound, toggleFound } = useFoundPois({
+    controlledFoundIds: foundPoiIds,
+    initialFoundIds: initialFoundPoiIds,
+    storageAdapter: foundStorageAdapter,
+    onFoundChange: onFoundPoiChange,
+  });
 
   useEffect(() => {
     const abortController = new AbortController();
@@ -282,9 +309,16 @@ export function MapShell() {
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-[#090A0D] text-[#F3F4F6]">
       <header className="pt-safe z-20 flex h-[52px] shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#0D0F14]/92 px-4 backdrop-blur-md">
-        <span className="font-display text-base font-bold tracking-tight text-[#F3F4F6] whitespace-nowrap shrink-0">
-          VICEBOUND
-        </span>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src="/assets/app-watermark.png"
+            alt="VICEBOUND Logo"
+            className="h-7 w-7 shrink-0 object-contain"
+          />
+          <span className="font-display text-base font-bold tracking-tight text-[#F3F4F6] whitespace-nowrap shrink-0">
+            VICEBOUND
+          </span>
+        </div>
 
         <button
           type="button"
@@ -335,7 +369,20 @@ export function MapShell() {
               controller={engine.controller}
               markers={filteredPoiMarkers}
               selectedPoiId={selectedPoi?.id ?? null}
+              foundPoiIds={foundIds}
             />
+
+            {/* App Icon Watermark in corner */}
+            <div
+              className="pointer-events-none absolute bottom-4 left-4 pb-safe z-10 select-none"
+              aria-hidden="true"
+            >
+              <img
+                src="/assets/app-watermark.png"
+                alt=""
+                className="h-16 w-16 md:h-20 md:w-20 lg:h-24 lg:w-24 object-contain opacity-25 drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]"
+              />
+            </div>
 
             {/* Thumb-zone zoom and reset controls */}
             <div className="absolute bottom-4 right-4 pb-safe z-20">
@@ -350,6 +397,7 @@ export function MapShell() {
           <PoiSearchBar
             searchIndex={poiSearchIndex}
             disabledCategoryIds={disabledCategoryIds}
+            foundPoiIds={foundIds}
             onSelectPoi={handleSelectSearchResult}
             isSuppressed={isFilterOpen}
           />
@@ -366,6 +414,9 @@ export function MapShell() {
           <PoiDetailCard
             marker={selectedPoi}
             candidates={tapCandidates}
+            isFound={selectedPoi ? isFound(selectedPoi.id) : false}
+            foundPoiIds={foundIds}
+            onToggleFound={toggleFound}
             onSelectCandidate={setSelectedPoi}
             onClose={handleDismissPoiSelection}
           />

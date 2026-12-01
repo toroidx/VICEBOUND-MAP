@@ -14,6 +14,7 @@ export interface PoiOverlayCanvasProps {
   controller: ViewportController;
   markers: readonly PoiMarker[];
   selectedPoiId?: string | null;
+  foundPoiIds?: ReadonlySet<string>;
   onVisibleCountChange?: (visibleCount: number) => void;
 }
 
@@ -48,6 +49,8 @@ interface PngMarkerSprite {
 
 const DEFAULT_MARKER_COLOR = '#E5484D';
 const DEFAULT_ICON_NAME = 'help-circle';
+const FOUND_MARKER_ALPHA = 0.36;
+const SELECTED_FOUND_MARKER_ALPHA = 0.45;
 
 function computeOpaqueBounds(img: HTMLImageElement): RawPngBbox {
   const w = img.naturalWidth || img.width;
@@ -364,11 +367,13 @@ export function PoiOverlayCanvas({
   controller,
   markers,
   selectedPoiId = null,
+  foundPoiIds,
   onVisibleCountChange,
 }: PoiOverlayCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const markersRef = useRef<readonly PoiMarker[]>(markers);
   const selectedPoiIdRef = useRef<string | null>(selectedPoiId ?? null);
+  const foundPoiIdsRef = useRef<ReadonlySet<string> | undefined>(foundPoiIds);
   const onVisibleCountChangeRef = useRef(onVisibleCountChange);
   const dotCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const iconCacheRef = useRef<Map<string, IconSprite>>(new Map());
@@ -380,6 +385,7 @@ export function PoiOverlayCanvas({
 
   markersRef.current = markers;
   selectedPoiIdRef.current = selectedPoiId ?? null;
+  foundPoiIdsRef.current = foundPoiIds;
   onVisibleCountChangeRef.current = onVisibleCountChange;
 
   useEffect(() => {
@@ -524,6 +530,7 @@ export function PoiOverlayCanvas({
       const centerX = viewport.centerX;
       const centerY = viewport.centerY;
       const activeSelectedId = selectedPoiIdRef.current;
+      const activeFoundIds = foundPoiIdsRef.current;
 
       let visibleCount = 0;
       let selectedMarker: PoiMarker | null = null;
@@ -567,6 +574,11 @@ export function PoiOverlayCanvas({
 
         const category = marker.metadata?.category;
         const color = category?.color ?? DEFAULT_MARKER_COLOR;
+        const isFound = activeFoundIds ? activeFoundIds.has(marker.id) : false;
+
+        if (isFound) {
+          ctx.globalAlpha = FOUND_MARKER_ALPHA;
+        }
 
         if (isLowZoom) {
           const dotCanvas = getDot(color, radius, dpr);
@@ -616,6 +628,10 @@ export function PoiOverlayCanvas({
             }
           }
         }
+
+        if (isFound) {
+          ctx.globalAlpha = 1;
+        }
       }
 
       if (selectedMarker) {
@@ -633,6 +649,13 @@ export function PoiOverlayCanvas({
           radius,
           selectedIsFullColor,
         );
+
+        const isSelectedFound = activeFoundIds
+          ? activeFoundIds.has(selectedMarker.id)
+          : false;
+        if (isSelectedFound) {
+          ctx.globalAlpha = SELECTED_FOUND_MARKER_ALPHA;
+        }
 
         if (isLowZoom) {
           const selectedDot = getDot(selectedColor, radius + 2, dpr);
@@ -690,6 +713,10 @@ export function PoiOverlayCanvas({
             }
           }
         }
+
+        if (isSelectedFound) {
+          ctx.globalAlpha = 1;
+        }
       }
 
       if (lastReportedCountRef.current !== visibleCount) {
@@ -722,7 +749,7 @@ export function PoiOverlayCanvas({
 
   useEffect(() => {
     scheduleDrawRef.current?.();
-  }, [selectedPoiId]);
+  }, [selectedPoiId, foundPoiIds]);
 
   return (
     <canvas

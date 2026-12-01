@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_POI_SEARCH_LIMIT,
@@ -12,6 +12,7 @@ import {
 export interface PoiSearchBarProps {
   searchIndex: readonly PoiSearchEntry[];
   disabledCategoryIds: ReadonlySet<number>;
+  foundPoiIds?: ReadonlySet<string>;
   onSelectPoi: (marker: PoiMarker) => void;
   isSuppressed?: boolean;
 }
@@ -19,6 +20,7 @@ export interface PoiSearchBarProps {
 export function PoiSearchBar({
   searchIndex,
   disabledCategoryIds,
+  foundPoiIds,
   onSelectPoi,
   isSuppressed = false,
 }: PoiSearchBarProps) {
@@ -222,6 +224,7 @@ export function PoiSearchBar({
                   const iconImage = category?.iconImage;
                   const isPinBadge = isFullColorPoiIcon(iconImage);
                   const title = marker.label?.trim() || categoryName;
+                  const isFound = foundPoiIds ? foundPoiIds.has(marker.id) : false;
                   const regionId = marker.metadata?.regionId;
                   const hasRegion =
                     typeof regionId === 'number' && Number.isFinite(regionId);
@@ -234,7 +237,9 @@ export function PoiSearchBar({
                         className="flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left transition-colors duration-150 hover:bg-white/[0.06] active:bg-white/[0.1] focus-visible:bg-white/[0.06] focus-visible:outline-none"
                       >
                         <div
-                          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border"
+                          className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border transition-opacity duration-150 ${
+                            isFound ? 'opacity-45' : 'opacity-100'
+                          }`}
                           style={
                             isPinBadge
                               ? {
@@ -258,7 +263,11 @@ export function PoiSearchBar({
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13px] font-semibold leading-snug text-[#F3F4F6]">
+                          <div
+                            className={`truncate text-[13px] font-semibold leading-snug ${
+                              isFound ? 'text-[#8B93A3]' : 'text-[#F3F4F6]'
+                            }`}
+                          >
                             {title}
                           </div>
                           <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[#8B93A3]">
@@ -280,6 +289,14 @@ export function PoiSearchBar({
                             )}
                           </div>
                         </div>
+
+                        {isFound && (
+                          <Check
+                            className="h-4 w-4 shrink-0 text-emerald-400"
+                            strokeWidth={2.2}
+                            aria-label="Found"
+                          />
+                        )}
                       </button>
                     </li>
                   );
