@@ -3,6 +3,7 @@ import {
   type MapDatasetConfig,
 } from '../map-engine';
 import { getPoiCategory } from './categoryRegistry';
+import { getRegionTitle } from './regionLookup';
 import {
   LEONIDA_POI_CALIBRATION,
   MAX_WEB_MERCATOR_LATITUDE,
@@ -156,22 +157,25 @@ export function parseLeonidaDataset(
         ? raw.title.trim()
         : undefined;
 
-    markers.push({
-      id,
-      x: worldPos.x,
-      y: worldPos.y,
-      category: categoryInfo.name,
-      label: title,
-      metadata: {
-        raw,
-        latitude,
-        longitude,
-        categoryId,
-        category: categoryInfo,
-        regionId: parseOptionalInt(raw.region_id),
-        mapId: parseOptionalInt(raw.map_id),
-      },
-    });
+        const regId = parseOptionalInt(raw.region_id);
+        const regTitle = getRegionTitle(regId);
+        markers.push({
+          id,
+          x: worldPos.x,
+          y: worldPos.y,
+          category: categoryInfo.name,
+          label: title,
+          metadata: {
+            raw,
+            latitude,
+            longitude,
+            categoryId,
+            category: categoryInfo,
+            regionId: regId,
+            regionTitle: regTitle,
+            mapId: parseOptionalInt(raw.map_id),
+          },
+        });
   }
 
   const categoryCounts: PoiCategoryCountEntry[] = Array.from(

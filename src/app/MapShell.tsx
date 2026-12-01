@@ -65,7 +65,14 @@ export function MapShell() {
 
   // Category filtering state (session persistence)
   const [disabledCategoryIds, setDisabledCategoryIds] = useState<Set<number>>(
-    () => new Set(),
+    () =>
+      new Set([
+        // Street Props
+        29154, 29156, 29157, 29158, 29159, 29160, 29161, 29162, 29163, 29164, 29165,
+        // Unclassified variants (except island markers 29039)
+        29112, 29113, 29114, 29167, 29168, 29169, 29170, 29171, 29172, 29173,
+        29174, 29175, 29176, 29177, 29178, 29179, 29180, 29181,
+      ]),
   );
 
   // Interactive POI selection state

@@ -61,6 +61,7 @@ export interface PoiCategoryDefinition {
   name: string;
   group: PoiCategoryGroup;
   icon: string;
+  iconImage?: string;
   color: string;
   classified: boolean;
   confidence: PoiClassificationConfidence;
@@ -84,6 +85,7 @@ export interface PoiMarkerMetadata {
   categoryId: number | null;
   category: PoiCategoryDefinition;
   regionId: number | null;
+  regionTitle?: string | null;
   mapId: number | null;
 }
 

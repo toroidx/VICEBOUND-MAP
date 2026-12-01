@@ -7,3 +7,4 @@ export * from './loadLeonidaPois';
 export * from './PoiCategoryIcon';
 export * from './PoiOverlayCanvas';
 export * from './TempPoiDiagnostic';
+export * from './regionLookup';

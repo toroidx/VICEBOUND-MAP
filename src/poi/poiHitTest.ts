@@ -1,5 +1,4 @@
 import {
-  clamp,
   getZoomScale,
   type MapDatasetConfig,
   type Point2D,
@@ -19,8 +18,9 @@ export interface PoiHitCandidate {
  * remain synchronized across all zoom levels.
  */
 export function getMarkerRadiusForZoom(zoom: number): number {
-  const raw = clamp(2.25 + (zoom - 10) * 0.5, 2.25, 4.75);
-  return Math.round(raw * 4) / 4;
+  if (zoom < 9.5) return 4;
+  if (zoom < 13.5) return 8;
+  return 13;
 }
 
 /**
@@ -32,7 +32,7 @@ export function getMarkerTapHitRadius(
   pointerType?: string,
 ): number {
   const markerRadius = getMarkerRadiusForZoom(zoom);
-  const minHitRadius = pointerType === 'touch' ? 20 : 16;
+  const minHitRadius = pointerType === 'touch' ? 24 : 18;
   return Math.max(minHitRadius, markerRadius + 12);
 }
 

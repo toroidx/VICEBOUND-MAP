@@ -6,7 +6,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PoiCategoryIcon, type PoiMarker } from '../poi';
+import { getRegionTitle, isFullColorPoiIcon, PoiCategoryIcon, type PoiMarker } from '../poi';
 
 export interface PoiDetailCardProps {
   marker: PoiMarker | null;
@@ -227,6 +227,8 @@ export function PoiDetailCard({
   const categoryName = category?.name ?? marker.category ?? 'Point of Interest';
   const categoryGroup = category?.group;
   const iconName = category?.icon ?? 'help-circle';
+  const iconImage = category?.iconImage;
+  const isPinBadge = isFullColorPoiIcon(iconImage);
 
   const title = marker.label?.trim() || categoryName;
   const rawDesc =
@@ -234,8 +236,8 @@ export function PoiDetailCard({
       ? marker.metadata.raw.description.trim()
       : '';
   const hasDescription = rawDesc.length > 0;
-  const regionId = marker.metadata?.regionId;
-  const hasRegion = typeof regionId === 'number' && Number.isFinite(regionId);
+  const regionTitle =
+    marker.metadata?.regionTitle ?? getRegionTitle(marker.metadata?.regionId);
 
   const activeCandidateIndex = candidates.findIndex((c) => c.id === marker.id);
   const hasMultipleCandidates = candidates.length > 1 && activeCandidateIndex !== -1;
@@ -284,13 +286,26 @@ export function PoiDetailCard({
               {/* Category icon container */}
               <div
                 className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
-                style={{
-                  backgroundColor: `${accentColor}1A`,
-                  borderColor: `${accentColor}45`,
-                  color: accentColor,
-                }}
+                style={
+                  isPinBadge
+                    ? {
+                        backgroundColor: 'rgba(9, 10, 13, 0.72)',
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        color: accentColor,
+                      }
+                    : {
+                        backgroundColor: `${accentColor}1A`,
+                        borderColor: `${accentColor}45`,
+                        color: accentColor,
+                      }
+                }
               >
-                <PoiCategoryIcon icon={iconName} className="h-4 w-4" strokeWidth={1.85} />
+                <PoiCategoryIcon
+                  icon={iconName}
+                  iconImage={iconImage}
+                  className={isPinBadge ? 'h-6 w-6' : 'h-4 w-4'}
+                  strokeWidth={1.85}
+                />
               </div>
 
               <div className="min-w-0 flex-1">
@@ -374,6 +389,8 @@ export function PoiDetailCard({
                   const candCat = cand.metadata?.category;
                   const candColor = candCat?.color ?? '#E5484D';
                   const candIcon = candCat?.icon ?? 'help-circle';
+                  const candIconImage = candCat?.iconImage;
+                  const candIsPinBadge = isFullColorPoiIcon(candIconImage);
                   const candTitle =
                     cand.label?.trim() || candCat?.name || 'Point of Interest';
                   const candCatName = candCat?.name ?? cand.category ?? '';
@@ -395,13 +412,26 @@ export function PoiDetailCard({
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border"
-                          style={{
-                            backgroundColor: `${candColor}1A`,
-                            borderColor: `${candColor}45`,
-                            color: candColor,
-                          }}
+                          style={
+                            candIsPinBadge
+                              ? {
+                                  backgroundColor: 'rgba(9, 10, 13, 0.72)',
+                                  borderColor: 'rgba(255, 255, 255, 0.1)',
+                                  color: candColor,
+                                }
+                              : {
+                                  backgroundColor: `${candColor}1A`,
+                                  borderColor: `${candColor}45`,
+                                  color: candColor,
+                                }
+                          }
                         >
-                          <PoiCategoryIcon icon={candIcon} className="h-3.5 w-3.5" strokeWidth={1.85} />
+                          <PoiCategoryIcon
+                            icon={candIcon}
+                            iconImage={candIconImage}
+                            className={candIsPinBadge ? 'h-5 w-5' : 'h-3.5 w-3.5'}
+                            strokeWidth={1.85}
+                          />
                         </span>
                         <div className="min-w-0">
                           <div className="truncate text-xs font-medium">{candTitle}</div>
@@ -436,15 +466,11 @@ export function PoiDetailCard({
         )}
 
         {/* Subdued metadata footer (non-empty fields only) */}
-        <div className="poi-card-drag-zone cursor-grab active:cursor-grabbing select-none touch-none border-t border-white/10 px-4 py-2.5 flex flex-wrap items-center gap-x-2 text-[11px] text-[#646D7E] font-mono tabular-nums">
-          {hasRegion && (
-            <>
-              <span className="text-[#8B93A3]">Region {regionId}</span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          <span>ID {marker.id}</span>
-        </div>
+        {regionTitle && (
+          <div className="poi-card-drag-zone cursor-grab active:cursor-grabbing select-none touch-none border-t border-white/10 px-4 py-2.5 flex flex-wrap items-center gap-x-2 text-[11px] text-[#8B93A3]">
+            <span>{regionTitle}</span>
+          </div>
+        )}
         </section>
       </div>
     </div>

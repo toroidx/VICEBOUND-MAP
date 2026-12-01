@@ -13,6 +13,7 @@ import {
   POI_CATEGORY_GROUPS,
   PoiCategoryIcon,
   getAllPoiCategories,
+  isFullColorPoiIcon,
   type PoiCategoryGroup,
 } from '../poi';
 
@@ -337,6 +338,7 @@ export function PoiFilterPanel({
                     {groupCats.map((cat) => {
                       const isEnabled = !disabledCategoryIds.has(cat.categoryId);
                       const count = categoryCounts.get(cat.categoryId) ?? 0;
+                      const isPinBadge = isFullColorPoiIcon(cat.iconImage);
 
                       return (
                         <label
@@ -354,15 +356,24 @@ export function PoiFilterPanel({
                               className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-opacity duration-150 ${
                                 isEnabled ? 'opacity-100' : 'opacity-40'
                               }`}
-                              style={{
-                                backgroundColor: `${cat.color}1A`,
-                                borderColor: `${cat.color}45`,
-                                color: cat.color,
-                              }}
+                              style={
+                                isPinBadge
+                                  ? {
+                                      backgroundColor: 'rgba(9, 10, 13, 0.72)',
+                                      borderColor: 'rgba(255, 255, 255, 0.1)',
+                                      color: cat.color,
+                                    }
+                                  : {
+                                      backgroundColor: `${cat.color}1A`,
+                                      borderColor: `${cat.color}45`,
+                                      color: cat.color,
+                                    }
+                              }
                             >
                               <PoiCategoryIcon
                                 icon={cat.icon}
-                                className="h-3.5 w-3.5"
+                                iconImage={cat.iconImage}
+                                className={isPinBadge ? 'h-5 w-5' : 'h-3.5 w-3.5'}
                                 strokeWidth={1.85}
                               />
                             </span>

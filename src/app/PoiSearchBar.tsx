@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_POI_SEARCH_LIMIT,
   PoiCategoryIcon,
+  isFullColorPoiIcon,
   searchPoiIndex,
   type PoiMarker,
   type PoiSearchEntry,
@@ -218,6 +219,8 @@ export function PoiSearchBar({
                   const categoryName =
                     category?.name ?? marker.category ?? 'Point of Interest';
                   const iconName = category?.icon ?? 'help-circle';
+                  const iconImage = category?.iconImage;
+                  const isPinBadge = isFullColorPoiIcon(iconImage);
                   const title = marker.label?.trim() || categoryName;
                   const regionId = marker.metadata?.regionId;
                   const hasRegion =
@@ -232,15 +235,24 @@ export function PoiSearchBar({
                       >
                         <div
                           className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border"
-                          style={{
-                            backgroundColor: `${color}1A`,
-                            borderColor: `${color}45`,
-                            color,
-                          }}
+                          style={
+                            isPinBadge
+                              ? {
+                                  backgroundColor: 'rgba(9, 10, 13, 0.72)',
+                                  borderColor: 'rgba(255, 255, 255, 0.1)',
+                                  color,
+                                }
+                              : {
+                                  backgroundColor: `${color}1A`,
+                                  borderColor: `${color}45`,
+                                  color,
+                                }
+                          }
                         >
                           <PoiCategoryIcon
                             icon={iconName}
-                            className="h-4 w-4"
+                            iconImage={iconImage}
+                            className={isPinBadge ? 'h-6 w-6' : 'h-4 w-4'}
                             strokeWidth={1.85}
                           />
                         </div>

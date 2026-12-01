@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Anchor,
@@ -189,17 +190,44 @@ const ICON_MAP: Record<string, LucideIcon> = {
   zap: Zap,
 };
 
+export function isFullColorPoiIcon(iconImage?: string): boolean {
+  if (!iconImage) return false;
+  const lower = iconImage.toLowerCase();
+  return lower.includes('/mapgenie-icons/') || lower.endsWith('.webp');
+}
+
 export interface PoiCategoryIconProps {
   icon: string;
+  iconImage?: string;
   className?: string;
   strokeWidth?: number;
 }
 
 export function PoiCategoryIcon({
   icon,
+  iconImage,
   className = 'h-4 w-4',
   strokeWidth = 1.85,
 }: PoiCategoryIconProps) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [iconImage]);
+
+  if (iconImage && !imgError) {
+    return (
+      <img
+        src={iconImage}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        onError={() => setImgError(true)}
+        className={`${className} object-contain select-none`}
+      />
+    );
+  }
+
   const IconComponent = ICON_MAP[icon] ?? HelpCircle;
   return (
     <IconComponent
