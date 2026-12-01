@@ -13,6 +13,7 @@ export class ViewportController {
   private readonly initialZoom: number;
   private readonly initialCenter: Point2D;
   private readonly listeners = new Set<(state: ViewportState) => void>();
+  private animationRafId: number | null = null;
 
   constructor(options: {
     dataset: MapDatasetConfig;
@@ -59,6 +60,17 @@ export class ViewportController {
     };
   }
 
+  public cancelAnimation(): void {
+    if (
+      this.animationRafId !== null &&
+      typeof window !== 'undefined' &&
+      typeof window.cancelAnimationFrame === 'function'
+    ) {
+      window.cancelAnimationFrame(this.animationRafId);
+    }
+    this.animationRafId = null;
+  }
+
   public setViewportSize(width: number, height: number, rawDpr = 1): void {
     const clampedDpr = clamp(rawDpr, 1, this.maxDevicePixelRatio);
     if (
@@ -79,6 +91,7 @@ export class ViewportController {
   }
 
   public panBy(deltaScreenX: number, deltaScreenY: number): void {
+    this.cancelAnimation();
     const scale = getZoomScale(this.state.zoom, this.dataset);
     if (scale <= 0) return;
 
@@ -107,6 +120,7 @@ export class ViewportController {
   }
 
   public zoomAt(nextZoom: number, anchorScreenPoint?: Point2D): void {
+    this.cancelAnimation();
     const clampedZoom = clamp(nextZoom, this.dataset.minZoom, this.dataset.maxZoom);
     if (Math.abs(clampedZoom - this.state.zoom) < 1e-4) {
       return;
@@ -146,6 +160,7 @@ export class ViewportController {
   }
 
   public setCenter(x: number, y: number): void {
+    this.cancelAnimation();
     const bounds = getDatasetPopulatedBounds(this.dataset);
     const nextCenterX = clamp(x, bounds.minX, bounds.maxX);
     const nextCenterY = clamp(y, bounds.minY, bounds.maxY);
@@ -160,7 +175,80 @@ export class ViewportController {
     this.notify();
   }
 
+  public animateTo(options: {
+    centerX: number;
+    centerY: number;
+    zoom?: number;
+    durationMs?: number;
+  }): void {
+    this.cancelAnimation();
+
+    const bounds = getDatasetPopulatedBounds(this.dataset);
+    const targetX = clamp(options.centerX, bounds.minX, bounds.maxX);
+    const targetY = clamp(options.centerY, bounds.minY, bounds.maxY);
+    const targetZoom = clamp(
+      options.zoom ?? this.state.zoom,
+      this.dataset.minZoom,
+      this.dataset.maxZoom,
+    );
+
+    const startX = this.state.centerX;
+    const startY = this.state.centerY;
+    const startZoom = this.state.zoom;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const durationMs = prefersReducedMotion ? 0 : (options.durationMs ?? 420);
+
+    if (
+      durationMs <= 0 ||
+      typeof window === 'undefined' ||
+      typeof window.requestAnimationFrame !== 'function' ||
+      (Math.abs(targetX - startX) < 0.5 &&
+        Math.abs(targetY - startY) < 0.5 &&
+        Math.abs(targetZoom - startZoom) < 1e-3)
+    ) {
+      this.state = {
+        ...this.state,
+        centerX: targetX,
+        centerY: targetY,
+        zoom: targetZoom,
+      };
+      this.notify();
+      return;
+    }
+
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = clamp(elapsed / durationMs, 0, 1);
+      // Smooth ease-out cubic
+      const eased = 1 - Math.pow(1 - t, 3);
+
+      this.state = {
+        ...this.state,
+        centerX: startX + (targetX - startX) * eased,
+        centerY: startY + (targetY - startY) * eased,
+        zoom: startZoom + (targetZoom - startZoom) * eased,
+      };
+      this.notify();
+
+      if (t < 1) {
+        this.animationRafId = window.requestAnimationFrame(step);
+      } else {
+        this.animationRafId = null;
+      }
+    };
+
+    this.animationRafId = window.requestAnimationFrame(step);
+  }
+
   public resetView(): void {
+    this.cancelAnimation();
     this.state = {
       ...this.state,
       centerX: this.initialCenter.x,

@@ -25,7 +25,7 @@ export function ZoomPanControls({
       data-map-control="true"
       role="group"
       aria-label="Map zoom and view controls"
-      className={`flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#12141A]/90 backdrop-blur-md shadow-lg shadow-black/40 ${className}`}
+      className={`flex flex-col overflow-hidden rounded-xl border border-white/12 bg-[#111319]/92 backdrop-blur-md shadow-xl shadow-black/50 ${className}`}
     >
       <button
         type="button"
@@ -33,9 +33,9 @@ export function ZoomPanControls({
         disabled={!canZoomIn}
         aria-label="Zoom in"
         title="Zoom in"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[#F3F4F6] transition-colors hover:bg-white/10 active:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5484D]"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[#F3F4F6] transition-all duration-150 hover:bg-white/10 active:bg-white/15 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5484D]"
       >
-        <Plus className="h-4 w-4" strokeWidth={2} />
+        <Plus className="h-4 w-4" strokeWidth={1.85} />
       </button>
 
       <div className="h-px w-full bg-white/10" aria-hidden="true" />
@@ -46,9 +46,9 @@ export function ZoomPanControls({
         disabled={!canZoomOut}
         aria-label="Zoom out"
         title="Zoom out"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[#F3F4F6] transition-colors hover:bg-white/10 active:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5484D]"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[#F3F4F6] transition-all duration-150 hover:bg-white/10 active:bg-white/15 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5484D]"
       >
-        <Minus className="h-4 w-4" strokeWidth={2} />
+        <Minus className="h-4 w-4" strokeWidth={1.85} />
       </button>
 
       <div className="h-px w-full bg-white/10" aria-hidden="true" />
@@ -58,9 +58,9 @@ export function ZoomPanControls({
         onClick={() => controller.resetView()}
         aria-label="Reset view"
         title="Reset view"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[#949AA8] transition-colors hover:bg-white/10 hover:text-[#F3F4F6] active:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5484D]"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[#8B93A3] transition-all duration-150 hover:bg-white/10 hover:text-[#F3F4F6] active:bg-white/15 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5484D]"
       >
-        <RotateCcw className="h-4 w-4" strokeWidth={2} />
+        <RotateCcw className="h-4 w-4" strokeWidth={1.85} />
       </button>
     </div>
   );
